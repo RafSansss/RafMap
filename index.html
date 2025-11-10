@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="id" class="light"> <!-- Default class light -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jurnal Peta Saya (Leaflet)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Konfigurasi Tailwind untuk menggunakan class 'dark'
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Leaflet Geosearch CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-geosearch@3.8.0/dist/geosearch.css" />
+    <!-- Leaflet Routing Machine CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        #map { height: 100%; min-height: 500px; z-index: 1; }
+        
+        /* --- LEAFLET CUSTOM STYLES (LIGHT & DARK MODE SUPPORT) --- */
+        /* Fix umum untuk konflik gambar Leaflet dengan Tailwind */
+        .leaflet-control-container img {
+            max-width: none !important;
+        }
+
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .leaflet-popup-content {
+            font-family: 'Inter', sans-serif;
+            margin: 0.8rem 1rem;
+            line-height: 1.5;
+        }
+        .leaflet-container a.leaflet-popup-close-button {
+            top: 8px; right: 8px; transition: color 0.3s;
+        }
+
+        /* Dark Mode Overrides for Leaflet Components */
+        .dark .leaflet-popup-content-wrapper,
+        .dark .leaflet-popup-tip {
+            background-color: #1f2937; /* gray-800 */
+            color: #f9fafb; /* gray-50 */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+        .dark .leaflet-container a.leaflet-popup-close-button {
+            color: #9ca3af; /* gray-400 */
+        }
+        
+        /* PERBAIKAN DARK MODE & GLITCH ICON */
+        .dark .leaflet-control-geosearch form,
+        .dark .leaflet-control-geosearch .results,
+        .dark .leaflet-control-geosearch .results > * {
+             background-color: #1f2937 !important;
+             color: #e5e7eb !important;
+             border-color: #374151 !important;
+        }
+        .dark .leaflet-control-geosearch .results > .active,
+        .dark .leaflet-control-geosearch .results > :hover {
+            background-color: #374151 !important;
+            border-color: #4b5563 !important;
+        }
+
+        .dark .leaflet-routing-container,
+        .dark .leaflet-routing-alt {
+            background-color: #1f2937 !important;
+            color: #e5e7eb !important;
+             border-color: #374151 !important;
+        }
+        .dark .leaflet-control-geosearch a.reset {
+            color: #9ca3af !important;
+            background-color: transparent !important;
+        }
+        .dark .leaflet-control-geosearch a.reset:hover {
+             color: #f3f4f6 !important;
+        }
+
+        /* Styling Umum Leaflet */
+        .leaflet-popup-content-wrapper { border-radius: 0.75rem; }
+        .adding-mode { cursor: crosshair !important; }
+
+        /* Search Bar Styling */
+        .leaflet-control-geosearch form {
+            border: none !important;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1) !important;
+            border-radius: 0.5rem !important;
+            padding: 4px;
+        }
+        .leaflet-control-geosearch input {
+            height: 36px !important;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            border-radius: 0.3rem !important;
+            padding-left: 8px;
+            outline: none;
+            border: 1px solid transparent;
+        }
+        .dark .leaflet-control-geosearch input {
+             background-color: #374151 !important;
+             color: #f9fafb !important;
+        }
+        .leaflet-geosearch-button form.open { border-radius: 0.5rem !important; }
+
+        /* REDESIGNED ROUTING CONTAINER */
+        .leaflet-routing-container {
+            padding: 10px;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06) !important;
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            max-width: 300px;
+            width: 100%;
+            border: none !important;
+            transition: all 0.3s ease;
+            background-color: rgba(255, 255, 255, 0.95) !important; 
+        }
+        .leaflet-routing-geocoders { display: none !important; }
+        .leaflet-routing-container h2, .leaflet-routing-container h3 {
+            font-size: 14px; font-weight: 600; margin-bottom: 5px;
+            color: inherit;
+        }
+        .leaflet-routing-alt {
+            max-height: 300px; overflow-y: auto; margin-top: 0; padding-right: 5px; border-top: none;
+        }
+        .leaflet-routing-alt table { width: 100%; margin-bottom: 10px; border-collapse: collapse; }
+        .leaflet-routing-alt tr { border-bottom: 1px solid #e5e7eb; }
+        .dark .leaflet-routing-alt tr { border-bottom-color: #4b5563; }
+        .leaflet-routing-alt tr:last-child { border-bottom: none; }
+        .leaflet-routing-alt td { padding: 6px 4px; }
+        .leaflet-routing-alt::-webkit-scrollbar { width: 6px; }
+        .leaflet-routing-alt::-webkit-scrollbar-track { background: transparent; }
+        .leaflet-routing-alt::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+        .dark .leaflet-routing-alt::-webkit-scrollbar-track { background: #374151; }
+        .dark .leaflet-routing-alt::-webkit-scrollbar-thumb { background: #6b7280; }
+        .leaflet-routing-alt tr:hover { background-color: #f9fafb; cursor: pointer; }
+        .dark .leaflet-routing-alt tr:hover { background-color: #374151; }
+
+        /* Hapus tombol collapse sepenuhnya jika muncul secara default */
+        .leaflet-routing-collapse-btn {
+            display: none !important;
+        }
+
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 h-screen flex flex-col md:flex-row overflow-hidden transition-colors duration-300">
+
+    <!-- Sidebar -->
+    <aside class="w-full md:w-1/3 lg:w-1/4 bg-white dark:bg-gray-800 flex flex-col border-r border-gray-200 dark:border-gray-700 z-10 shadow-xl md:shadow-none transition-colors duration-300">
+        <header class="p-6 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+            <div class="flex items-center justify-between">
+                <h1 class="text-2xl font-bold text-blue-600 dark:text-blue-400 flex items-center">
+                    <span class="mr-2">🗺️</span> Jurnal Peta
+                </h1>
+                <!-- TOMBOL DARK MODE -->
+                <button id="btn-theme-toggle" class="p-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" title="Ganti Tema">
+                    <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                </button>
+            </div>
+            <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Klik lokasi untuk melihat detail.</p>
+            
+            <!-- Tombol Aksi -->
+            <div class="flex flex-wrap gap-2 mt-4">
+                <button id="btn-locate" class="flex-1 py-2 px-3 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 text-blue-600 dark:text-blue-400 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-1" title="Temukan lokasi saya saat ini">
+                    <span>🎯</span> Saya
+                </button>
+                 <button id="btn-route" class="flex-1 py-2 px-3 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 text-green-600 dark:text-green-400 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-1" title="Cari rute antar lokasi">
+                    <span>🚗</span> Rute
+                </button>
+                <button id="btn-toggle-add" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-2 mt-2 md:mt-0 md:w-auto md:flex-[2]">
+                    <span>📍</span> Tambah
+                </button>
+            </div>
+
+            <p id="add-mode-instruction" class="hidden text-xs text-amber-600 dark:text-amber-400 mt-2 text-center font-medium bg-amber-50 dark:bg-amber-900/30 py-1 rounded">
+                Klik di mana saja pada peta untuk menandai lokasi.
+            </p>
+             <p id="route-mode-instruction" class="hidden text-xs text-green-600 dark:text-green-400 mt-2 text-center font-medium bg-green-50 dark:bg-green-900/30 py-1 rounded">
+                Klik peta atau lokasi untuk set titik awal & tujuan.
+            </p>
+        </header>
+
+        <div id="location-list" class="p-4 space-y-3 flex-grow overflow-y-auto dark:text-gray-200">
+            <!-- Item daftar akan di-generate oleh JavaScript -->
+        </div>
+
+        <footer class="p-4 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-400 text-center bg-white dark:bg-gray-800 transition-colors duration-300">
+            Menggunakan Leaflet.js, OpenStreetMap & OSRM
+        </footer>
+    </aside>
+
+    <!-- Area Peta Utama -->
+    <main class="w-full md:w-2/3 lg:w-3/4 h-full relative">
+        <div id="map" class="w-full h-full bg-gray-100 dark:bg-gray-900 transition-colors duration-300"></div>
+    </main>
+
+    <!-- MODAL FORMULIR TAMBAH LOKASI -->
+    <div id="modal-add" class="fixed inset-0 bg-black bg-opacity-50 z-[9999] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md p-6 transform transition-all">
+            <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-4">📍 Lokasi Baru</h3>
+            <form id="form-add-location" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Lokasi</label>
+                    <input type="text" id="input-title" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors" placeholder="Contoh: Cafe Favorit">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deskripsi Singkat</label>
+                    <textarea id="input-desc" required rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors" placeholder="Apa yang menarik di sini?"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Warna Penanda</label>
+                    <div class="grid grid-cols-5 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="color" value="blue" class="peer sr-only" checked>
+                            <div class="h-8 w-8 bg-blue-100 dark:bg-blue-900/50 border-2 border-blue-500 rounded-full peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-blue-500 mx-auto transition-colors"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="color" value="amber" class="peer sr-only">
+                            <div class="h-8 w-8 bg-amber-100 dark:bg-amber-900/50 border-2 border-amber-500 rounded-full peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-amber-500 mx-auto transition-colors"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="color" value="emerald" class="peer sr-only">
+                            <div class="h-8 w-8 bg-emerald-100 dark:bg-emerald-900/50 border-2 border-emerald-500 rounded-full peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-emerald-500 mx-auto transition-colors"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="color" value="rose" class="peer sr-only">
+                            <div class="h-8 w-8 bg-rose-100 dark:bg-rose-900/50 border-2 border-rose-500 rounded-full peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-rose-500 mx-auto transition-colors"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="color" value="purple" class="peer sr-only">
+                            <div class="h-8 w-8 bg-purple-100 dark:bg-purple-900/50 border-2 border-purple-500 rounded-full peer-checked:ring-2 peer-checked:ring-offset-2 peer-checked:ring-purple-500 mx-auto transition-colors"></div>
+                        </label>
+                    </div>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button type="button" id="btn-cancel" class="flex-1 py-2 px-4 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium transition-colors">Batal</button>
+                    <button type="submit" class="flex-1 py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Leaflet & Plugins JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet-geosearch@3.8.0/dist/geosearch.umd.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+
+    <script>
+        // --- 0. SETUP DARK MODE ---
+        const htmlEl = document.documentElement;
+        const btnThemeToggle = document.getElementById('btn-theme-toggle');
+        const iconSun = document.getElementById('icon-sun');
+        const iconMoon = document.getElementById('icon-moon');
+
+        let isDarkMode = localStorage.getItem('theme') === 'dark' || 
+                        (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        function updateThemeUI() {
+            if (isDarkMode) {
+                htmlEl.classList.add('dark');
+                iconSun.classList.remove('hidden');
+                iconMoon.classList.add('hidden');
+            } else {
+                htmlEl.classList.remove('dark');
+                iconSun.classList.add('hidden');
+                iconMoon.classList.remove('hidden');
+            }
+        }
+        updateThemeUI();
+
+        // --- 1. SETUP DATA & LOCAL STORAGE ---
+        const defaultLocations = [
+            { id: 1, title: "Monumen Nasional (Monas)", lat: -6.175392, lng: 106.827153, description: "Ikon kebanggaan Jakarta.", colorName: 'blue', color: "bg-blue-50 text-blue-800 border-blue-100 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/40" },
+            { id: 2, title: "Kota Tua Jakarta", lat: -6.1352, lng: 106.8133, description: "Jantung Batavia lama.", colorName: 'amber', color: "bg-amber-50 text-amber-800 border-amber-100 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-900/40" }
+        ];
+
+        let locations = JSON.parse(localStorage.getItem('myMapLocations')) || defaultLocations;
+
+        function saveLocations() {
+            localStorage.setItem('myMapLocations', JSON.stringify(locations));
+        }
+
+        // --- 2. INISIALISASI PETA ---
+        const map = L.map('map', { zoomControl: false }).setView([-6.175392, 106.827153], 11);
+        L.control.zoom({ position: 'topright' }).addTo(map);
+
+        const lightTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 20
+        });
+        const darkTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap, &copy; CARTO', maxZoom: 20
+        });
+
+        function updateMapTile() {
+            if (isDarkMode) {
+                map.removeLayer(lightTileLayer);
+                map.addLayer(darkTileLayer);
+            } else {
+                map.removeLayer(darkTileLayer);
+                map.addLayer(lightTileLayer);
+            }
+        }
+        updateMapTile();
+
+        btnThemeToggle.addEventListener('click', () => {
+            isDarkMode = !isDarkMode;
+            localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+            updateThemeUI();
+            updateMapTile();
+        });
+
+        // --- 3. PENCARIAN ---
+        const searchControl = new GeoSearch.GeoSearchControl({
+            provider: new GeoSearch.OpenStreetMapProvider(),
+            style: 'bar',
+            searchLabel: '🔍 Cari lokasi...',
+            autoClose: true, 
+            keepResult: true, 
+            showMarker: false,
+        });
+        map.addControl(searchControl);
+
+        map.on('geosearch/showlocation', (result) => {
+            const { x, y, label } = result.location;
+            L.popup()
+                .setLatLng([y, x])
+                .setContent(`
+                    <div class="font-sans dark:text-gray-100 min-w-[200px]">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-white mb-2 line-clamp-2">${label}</h3>
+                        <div class="flex flex-col gap-2">
+                            <button onclick="openAddModalFromSearch(${y}, ${x}, '${label.replace(/'/g, "\\'")}')" class="py-1.5 px-3 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors flex items-center justify-center gap-1 font-medium">
+                                <span>➕</span> Tambah ke Jurnal
+                            </button>
+                            <div class="flex gap-2">
+                                <button onclick="setRoutePoint('start', ${y}, ${x})" class="flex-1 py-1.5 px-2 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition-colors font-medium">
+                                    🚩 Mulai
+                                </button>
+                                <button onclick="setRoutePoint('end', ${y}, ${x})" class="flex-1 py-1.5 px-2 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition-colors font-medium">
+                                    🏁 Tujuan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `)
+                .openOn(map);
+        });
+
+        // --- 4. LIVE LOCATION ---
+        let userLocationMarker = null;
+        let userAccuracyCircle = null;
+        let currentUserLatLng = null;
+
+        map.locate({ setView: false, maxZoom: 16, timeout: 10000, enableHighAccuracy: true });
+
+        map.on('locationfound', (e) => {
+            currentUserLatLng = e.latlng;
+            const radius = e.accuracy / 2;
+            if (userLocationMarker) {
+                userLocationMarker.setLatLng(e.latlng);
+                userAccuracyCircle.setLatLng(e.latlng);
+                userAccuracyCircle.setRadius(radius);
+            } else {
+                userAccuracyCircle = L.circle(e.latlng, { color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.15, radius: radius }).addTo(map);
+                userLocationMarker = L.circleMarker(e.latlng, { radius: 8, fillColor: '#2563eb', color: '#ffffff', weight: 2, opacity: 1, fillOpacity: 1 }).addTo(map);
+                userLocationMarker.bindPopup('<span class="font-semibold text-blue-600 dark:text-blue-400">📍 Anda di sini</span>');
+            }
+        });
+        map.on('locationerror', (e) => console.warn("Lokasi error sementara:", e.message));
+
+        document.getElementById('btn-locate').addEventListener('click', () => {
+            map.locate({ setView: true, maxZoom: 16, timeout: 10000, enableHighAccuracy: true });
+        });
+
+        // --- 5. ROUTING ---
+        let routingControl = null;
+        let isRoutingMode = false;
+        const btnRoute = document.getElementById('btn-route');
+        const routeInstructionText = document.getElementById('route-mode-instruction');
+
+        btnRoute.addEventListener('click', () => {
+            isRoutingMode = !isRoutingMode;
+            if (isRoutingMode) {
+                if (isAddingMode) resetAddMode();
+                btnRoute.innerHTML = '❌ Tutup Rute';
+                btnRoute.classList.replace('bg-white', 'bg-red-500'); btnRoute.classList.replace('dark:bg-gray-700', 'bg-red-500');
+                btnRoute.classList.replace('text-green-600', 'text-white'); btnRoute.classList.replace('dark:text-green-400', 'text-white');
+                btnRoute.classList.remove('hover:bg-gray-50', 'dark:hover:bg-gray-600', 'border', 'border-gray-300', 'dark:border-gray-600');
+                btnRoute.classList.add('hover:bg-red-600');
+                routeInstructionText.classList.remove('hidden');
+
+                if (!routingControl) {
+                    routingControl = L.Routing.control({
+                        waypoints: [ currentUserLatLng || null, null ],
+                        routeWhileDragging: true,
+                        router: L.Routing.osrmv1({ language: 'id', profile: 'driving' }),
+                        showAlternatives: true, 
+                        collapsible: false, // NONAKTIFKAN TOMBOL COLLAPSE
+                        altLineOptions: { 
+                            styles: [
+                                {color: isDarkMode ? '#ffffff' : '#000000', opacity: 0.4, weight: 6, dashArray: '10,10'}, 
+                                {color: isDarkMode ? '#ffffff' : '#000000', opacity: 0.2, weight: 8} 
+                            ] 
+                        },
+                        lineOptions: { 
+                            styles: [{color: '#3b82f6', opacity: 0.9, weight: 7}] 
+                        },
+                        createMarker: function(i, wp, nWps) {
+                             if (i === 0) {
+                                return L.marker(wp.latLng, { draggable: true, icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }) }).bindPopup("Titik Awal");
+                            } else if (i === nWps - 1) {
+                                return L.marker(wp.latLng, { draggable: true, icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }) }).bindPopup("Tujuan");
+                            } else { return L.marker(wp.latLng, { draggable: true }); }
+                        }
+                    }).addTo(map);
+                } else { routingControl.getContainer().style.display = 'block'; }
+            } else { resetRoutingMode(); }
+        });
+
+        function resetRoutingMode() {
+            isRoutingMode = false;
+            btnRoute.innerHTML = '<span>🚗</span> Rute';
+            btnRoute.className = "flex-1 py-2 px-3 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 text-green-600 dark:text-green-400 rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-1";
+            routeInstructionText.classList.add('hidden');
+            if (routingControl) { routingControl.getContainer().style.display = 'none'; routingControl.setWaypoints([]); }
+        }
+
+        window.setRoutePoint = function(type, lat, lng) {
+            if (!isRoutingMode) btnRoute.click();
+            let currentWaypoints = routingControl ? routingControl.getWaypoints() : [null, null];
+            if (currentWaypoints.length < 2) currentWaypoints = [null, null];
+
+            if (type === 'start') {
+                routingControl.setWaypoints([L.latLng(lat, lng), currentWaypoints[currentWaypoints.length - 1].latLng]);
+            } else {
+                routingControl.setWaypoints([currentWaypoints[0].latLng || currentUserLatLng, L.latLng(lat, lng)]);
+            }
+        };
+
+        // --- 6. RENDER DATA ---
+        const markers = {};
+        function renderLocation(loc) {
+            const marker = L.marker([loc.lat, loc.lng]).addTo(map);
+            marker.bindPopup(`
+                <div class="font-sans dark:text-gray-100 min-w-[200px]">
+                    <h3 class="text-base font-bold text-gray-900 dark:text-white mb-1">${loc.title}</h3>
+                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-3">${loc.description}</p>
+                    <div class="flex gap-2">
+                        <button onclick="setRoutePoint('start', ${loc.lat}, ${loc.lng})" class="flex-1 py-1.5 px-2 bg-green-500 text-white text-xs rounded hover:bg-green-600 transition-colors font-medium">
+                            🚩 Mulai
+                        </button>
+                        <button onclick="setRoutePoint('end', ${loc.lat}, ${loc.lng})" class="flex-1 py-1.5 px-2 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition-colors font-medium">
+                            🏁 Tujuan
+                        </button>
+                    </div>
+                </div>
+            `);
+            markers[loc.id] = marker;
+
+            const listContainer = document.getElementById('location-list');
+            const listItem = document.createElement('div');
+            listItem.className = `p-4 rounded-xl cursor-pointer transition-all duration-200 border ${loc.color} mb-3`;
+            listItem.innerHTML = `<h3 class="font-semibold">${loc.title}</h3><p class="text-xs opacity-75 mt-1 truncate">${loc.description}</p>`;
+            listItem.addEventListener('click', () => {
+                map.flyTo([loc.lat, loc.lng], 15, { animate: true, duration: 1.5 });
+                setTimeout(() => markers[loc.id].openPopup(), 1500);
+            });
+            listContainer.prepend(listItem);
+        }
+        locations.forEach(loc => renderLocation(loc));
+
+        // --- 7. LOGIKA TAMBAH LOKASI ---
+        let isAddingMode = false; let tempLatLng = null;
+        const btnToggleAdd = document.getElementById('btn-toggle-add');
+        const addInstructionText = document.getElementById('add-mode-instruction');
+        const modal = document.getElementById('modal-add');
+        const mapContainer = document.getElementById('map');
+        const inputTitle = document.getElementById('input-title');
+
+        btnToggleAdd.addEventListener('click', () => {
+            isAddingMode = !isAddingMode;
+            if (isAddingMode) {
+                if (isRoutingMode) resetRoutingMode();
+                btnToggleAdd.innerHTML = '❌ Batal';
+                btnToggleAdd.classList.replace('bg-blue-600', 'bg-red-500'); btnToggleAdd.classList.replace('hover:bg-blue-700', 'hover:bg-red-600');
+                addInstructionText.classList.remove('hidden'); mapContainer.classList.add('adding-mode');
+            } else { resetAddMode(); }
+        });
+
+        function resetAddMode() {
+            isAddingMode = false;
+            btnToggleAdd.innerHTML = '<span>📍</span> Tambah';
+            btnToggleAdd.classList.replace('bg-red-500', 'bg-blue-600'); btnToggleAdd.classList.replace('hover:bg-red-600', 'hover:bg-blue-700');
+            addInstructionText.classList.add('hidden'); mapContainer.classList.remove('adding-mode');
+            modal.classList.add('hidden');
+            inputTitle.value = '';
+        }
+
+        window.openAddModalFromSearch = function(lat, lng, label) {
+            tempLatLng = { lat, lng };
+            inputTitle.value = label.split(',')[0]; 
+            modal.classList.remove('hidden');
+            map.closePopup();
+        };
+
+        map.on('click', (e) => { 
+            if (isAddingMode) { 
+                tempLatLng = e.latlng; 
+                inputTitle.value = ''; 
+                modal.classList.remove('hidden'); 
+            } 
+        });
+
+        function getColorClass(colorName) {
+            const colors = {
+                blue: "bg-blue-50 text-blue-800 border-blue-100 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/40",
+                amber: "bg-amber-50 text-amber-800 border-amber-100 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-900/40",
+                emerald: "bg-emerald-50 text-emerald-800 border-emerald-100 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-900/40",
+                rose: "bg-rose-50 text-rose-800 border-rose-100 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-300 dark:border-rose-800 dark:hover:bg-rose-900/40",
+                purple: "bg-purple-50 text-purple-800 border-purple-100 hover:bg-purple-100 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800 dark:hover:bg-purple-900/40"
+            };
+            return colors[colorName] || colors.blue;
+        }
+
+        document.getElementById('form-add-location').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = inputTitle.value;
+            const desc = document.getElementById('input-desc').value;
+            const colorName = document.querySelector('input[name="color"]:checked').value;
+            const newLocation = { id: Date.now(), title, lat: tempLatLng.lat, lng: tempLatLng.lng, description: desc, colorName, color: getColorClass(colorName) };
+            locations.push(newLocation); saveLocations(); renderLocation(newLocation);
+            e.target.reset(); resetAddMode();
+            map.flyTo([newLocation.lat, newLocation.lng], 15);
+            setTimeout(() => markers[newLocation.id].openPopup(), 1000);
+        });
+        document.getElementById('btn-cancel').addEventListener('click', () => modal.classList.add('hidden'));
+    </script>
+</body>
+</html>
